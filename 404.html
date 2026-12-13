@@ -14,7 +14,7 @@
   <p id="fallback" hidden>Se não abrir, usa o <a id="link" href="#">link actual</a>.</p>
   <script>
     (async () => {
-      const root = new URL("./", location.href);
+      const root = new URL(location.pathname.startsWith("/moelas/") ? "/moelas/" : "/", location.origin);
       const response = await fetch(new URL("target.json", root).href + "?t=" + Date.now());
       const payload = await response.json();
       const base = String(payload.url || "").replace(/\/$/, "");
