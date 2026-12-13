@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTG League</title>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #eee; margin: 2rem; }
+    a { color: #9cdcfe; }
+  </style>
+</head>
+<body>
+  <p>A abrir a liga…</p>
+  <p id="fallback" hidden>Se não abrir, usa o <a id="link" href="#">link actual</a>.</p>
+  <script>
+    (async () => {
+      const root = new URL("./", location.href);
+      const response = await fetch(new URL("target.json", root).href + "?t=" + Date.now());
+      const payload = await response.json();
+      const base = String(payload.url || "").replace(/\/$/, "");
+      if (!base.startsWith("https://")) {
+        document.querySelector("p").textContent = "A liga ainda não tem um link público.";
+        return;
+      }
+      const suffix = location.pathname.slice(root.pathname.length);
+      const dest = base + (suffix ? "/" + suffix.replace(/^\/+/, "") : "") + location.search + location.hash;
+      document.getElementById("link").href = dest;
+      document.getElementById("fallback").hidden = false;
+      location.replace(dest);
+    })().catch(() => {
+      document.querySelector("p").textContent = "Não deu para abrir a liga. Tenta mais tarde.";
+    });
+  </script>
+</body>
+</html>
