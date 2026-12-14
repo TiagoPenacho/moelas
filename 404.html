@@ -10,25 +10,61 @@
   </style>
 </head>
 <body>
-  <p>A abrir a liga…</p>
+  <p id="status">A abrir a liga…</p>
   <p id="fallback" hidden>Se não abrir, usa o <a id="link" href="#">link actual</a>.</p>
   <script>
     (async () => {
-      const root = new URL(location.pathname.startsWith("/moelas/") ? "/moelas/" : "/", location.origin);
-      const response = await fetch(new URL("target.json", root).href + "?t=" + Date.now());
-      const payload = await response.json();
-      const base = String(payload.url || "").replace(/\/$/, "");
-      if (!base.startsWith("https://")) {
-        document.querySelector("p").textContent = "A liga ainda não tem um link público.";
-        return;
+      const rootPath = location.pathname === "/moelas" || location.pathname.startsWith("/moelas/") ? "/moelas/" : "/";
+      const root = new URL(rootPath, location.origin);
+      const suffix = location.pathname.startsWith(rootPath) ? location.pathname.slice(rootPath.length) : "";
+      const status = document.getElementById("status");
+      const sources = [
+        "https://raw.githubusercontent.com/TiagoPenacho/moelas/main/target.json",
+        new URL("target.json", root).href,
+      ];
+
+      async function liveUrl() {
+        for (const source of sources) {
+          try {
+            const response = await fetch(source + "?t=" + Date.now(), { cache: "no-store" });
+            const payload = await response.json();
+            const base = String(payload.url || "").replace(/\/$/, "");
+            if (base.startsWith("https://")) return base;
+          } catch {
+            /* try the next source */
+          }
+        }
+        return "";
       }
-      const suffix = location.pathname.slice(root.pathname.length);
-      const dest = base + (suffix ? "/" + suffix.replace(/^\/+/, "") : "") + location.search + location.hash;
-      document.getElementById("link").href = dest;
-      document.getElementById("fallback").hidden = false;
-      location.replace(dest);
+
+      async function reachable(url) {
+        try {
+          await fetch(url, { mode: "no-cors", cache: "no-store" });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const base = await liveUrl();
+        if (!base) {
+          status.textContent = "A liga ainda não tem um link público. A tentar outra vez…";
+        } else {
+          const dest = base + (suffix ? "/" + suffix.replace(/^\/+/, "") : "") + location.search + location.hash;
+          document.getElementById("link").href = dest;
+          document.getElementById("fallback").hidden = false;
+          if (await reachable(base)) {
+            location.replace(dest);
+            return;
+          }
+          status.textContent = "O servidor está a ligar. A tentar outra vez…";
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      status.textContent = "Não deu para abrir a liga. Atualiza a página daqui a um momento.";
     })().catch(() => {
-      document.querySelector("p").textContent = "Não deu para abrir a liga. Tenta mais tarde.";
+      document.getElementById("status").textContent = "Não deu para abrir a liga. Tenta mais tarde.";
     });
   </script>
 </body>
